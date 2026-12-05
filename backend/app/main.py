@@ -422,16 +422,23 @@ APP_CASE_KIND = {
     "coin-negative-amount": "NEGATIVE_AMOUNT",
     "coin-replay-send": "REPLAY_SEND",
 }
-COIN_APP_FIXTURE_URL = "http://127.0.0.1:5050"
+# Fixture URL for the app's auto-provisioned coin tests. Local default is the
+# localhost fixture; on Railway the owner sets COINBREAKER_TEST_BACKEND_URL to
+# the deployed test-backend service URL (owner-approved 2026-12-05 — fixture
+# only, fake users, no real data). The gate in common.py (LOCAL_HOSTS) still
+# decides which hosts may be probed.
+COIN_APP_FIXTURE_URL = os.environ.get(
+    "COINBREAKER_TEST_BACKEND_URL", "http://127.0.0.1:5050").rstrip("/")
 
 
 def _coin_assessment(db: Session, assessment_id: str | None = None,
                      plan_id: str | None = None) -> Assessment:
     """Resolve the assessment for a coin call. The Android app sends no
     assessment id, so when none is supplied the backend auto-provisions (and
-    reuses) a scope + assessment pinned to the localhost fixture — every run
-    stays scoped and audited, and the localhost-only checks below mean an
-    assessment-less call can never reach a non-localhost host."""
+    reuses) a scope + assessment pinned to the configured fixture (localhost
+    by default, the owner's Railway fixture when COINBREAKER_TEST_BACKEND_URL
+    is set) — every run stays scoped and audited, and the gate in common.py
+    means an assessment-less call can only reach the configured fixture host."""
     aid = assessment_id or plan_id
     if aid:
         return _assessment_or_404(db, aid)
@@ -439,12 +446,14 @@ def _coin_assessment(db: Session, assessment_id: str | None = None,
     if scope is None:
         scope = Scope(id=str(uuid.uuid4()), name="coin-app-auto",
                       owner_attestation=True,
-                      allowed_hosts=json.dumps(["127.0.0.1", "localhost"]),
+                      allowed_hosts=json.dumps(sorted(
+                          {"127.0.0.1", "localhost",
+                           target_host(COIN_APP_FIXTURE_URL) or "127.0.0.1"})),
                       allowed_ips=json.dumps(["127.0.0.1"]))
         db.add(scope)
         db.commit()
         audit(db, "api", "scope.create", scope.id,
-              "auto-provisioned for app coin tests (localhost fixture only; "
+              "auto-provisioned for app coin tests (configured fixture; "
               "attestation asserted by the app's test-account flow)")
     a = (db.query(Assessment).filter(Assessment.scope_id == scope.id,
                                      Assessment.target_type == "api",
@@ -457,7 +466,7 @@ def _coin_assessment(db: Session, assessment_id: str | None = None,
         db.add(a)
         db.commit()
         audit(db, "api", "assessment.create", a.id,
-              "auto-provisioned for app coin tests (localhost fixture only)")
+              "auto-provisioned for app coin tests (configured fixture)")
     return a
 
 
