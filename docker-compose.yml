@@ -1,0 +1,49 @@
+# COINBREAKER — Docker Compose
+# Defines postgres + redis + celery services. HONEST STATUS (MVP):
+# the FastAPI backend in this MVP runs on SQLite and does NOT use
+# PostgreSQL, Redis, or Celery yet — those services are defined here for
+# the deployment topology, but no worker is wired and no code enqueues
+# Celery tasks. The models are PostgreSQL-compatible (no SQLite-only
+# types), so switching COINBREAKER_DATABASE_URL to the postgres service is a
+# config change, not a rewrite. Do not claim Redis/Celery are in use.
+# Docker is NOT installed on this VM, so this file was never run (validated
+# as YAML only, and unlike the VANTHEX original the environment entries
+# below are correctly indented so they are actually set).
+version: "3.9"
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      COINBREAKER_DATABASE_URL: <redacted>
+      # To use Postgres instead, set:
+# COINBREAKER_DATABASE_URL: <redacted>
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      - postgres
+      - redis
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: coinbreaker
+      POSTGRES_PASSWORD: <redacted>
+      POSTGRES_DB: coinbreaker
+    ports:
+      - "5432:5432"
+    volumes:
+      - coinbreaker_pgdata:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+  celery:
+    # NOT WIRED in the MVP: no worker code exists yet. This service is a
+    # placeholder for the future task queue and will fail / exit until a
+    # worker entrypoint is added. Run with `--profile future` only.
+    image: redis:7-alpine
+    profiles: ["future"]
+    command: ["echo", "celery worker not wired in MVP"]
+volumes:
+  coinbreaker_pgdata:

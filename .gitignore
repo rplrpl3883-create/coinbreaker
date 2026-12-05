@@ -1,0 +1,14 @@
+# COINBREAKER — do not upload to GitHub / Railway
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+*.apk
+*.log
+local.properties
+.gradle/
+app/build/
+build/
+uploads/
+node_modules/
+.DS_Store

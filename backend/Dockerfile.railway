@@ -1,0 +1,33 @@
+# COINBREAKER backend — Railway Dockerfile
+# Why this file exists (separate from Dockerfile): the shipped Dockerfile
+# hardcodes port 8000 and has no aapt2, so on Railway it would start but
+# never receive traffic (Railway routes to $PORT) and every APK upload
+# would fail with 500 "analyzer failed" (aapt2 missing). This file fixes
+# both, without touching the local/dev Dockerfile.
+#
+# - Listens on $PORT (Railway-injected), falling back to 8000 locally.
+# - Bundles aapt2 (tools/aapt2, copied from the local Android SDK
+#   build-tools 36.0.0, 5.5 MB, needs only libc) and points
+#   COINBREAKER_AAPT2 at it, so backend APK analysis works on Railway.
+# - Honest gaps that remain on Railway (see RAILWAY-DEPLOY.md):
+#   jadx/apktool are NOT in this image (tools/status will report them
+#   missing; decompile endpoints fail honestly), the SQLite DB is
+#   ephemeral (add Postgres + COINBREAKER_DATABASE_URL for persistence),
+#   and live API pentesting is still localhost-only by design, so the
+#   test backend and any real target cannot be tested from Railway
+#   until that gate is deliberately widened for an allowlisted host.
+FROM python:3.12-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app/ ./app/
+COPY tools/aapt2 ./tools/aapt2
+RUN chmod +x ./tools/aapt2
+ENV COINBREAKER_DATABASE_URL=sqlite:////app/coinbreaker.db
+ENV COINBREAKER_AAPT2=/app/tools/aapt2
+EXPOSE 8000
+# Shell form on purpose: $PORT is injected by Railway at *runtime*, and a
+# JSON-form CMD would bake the build-time value in instead.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
