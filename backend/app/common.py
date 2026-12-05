@@ -6,8 +6,11 @@ from .models import AuditLog
 
 MAX_CONCURRENT_ASSESSMENTS = 3
 DEFAULT_TIMEOUT_SECONDS = 300
-# MVP: only the localhost test backend may be actively probed.
-LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+# Only the localhost test backend may be actively probed, plus the owner's
+# own Railway test-backend fixture (owner-approved 2026-12-05; fake users only,
+# no real data or money). No other host may be probed.
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1",
+               "rare-transformation-production-1000ce3a.up.railway.app"}
 
 
 def audit(db, actor, action, target="", detail=""):
