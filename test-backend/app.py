@@ -11,6 +11,11 @@ Safety constraints (by design):
   * Port 5050.
   * Seeded with exactly two FAKE test users (alice id=1, bob id=2) with
     fixture passwords. No real user data, no real credentials.
+  * Railway deployment (owner-approved 2026-12-05): the owner may run this
+    fixture as a second Railway service so the COINBREAKER app can run its
+    coin tests from a phone. The container binds 0.0.0.0:$PORT via gunicorn
+    (see Dockerfile); the local run below still binds 127.0.0.1:5050.
+    Still fixture-only: fake users, no real data, no real money.
   * The "SQL injection" endpoint is an IN-MEMORY SIMULATION: it pattern-
     matches a classic "' OR '1'='1" payload and returns all users, mimicking
     the vulnerable code path. There is NO real SQL database and NO real
